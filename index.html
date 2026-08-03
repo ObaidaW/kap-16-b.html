@@ -14,12 +14,26 @@
   --bg:#0A0E14; --card:#141A24; --card2:#1B2330; --line:#232C3B;
   --txt:#E8EEF6; --muted:#8C9AAE;
   --green:#00C48C; --teal:#00A6B8; --orange:#FF9F43; --red:#FF5E5B; --gold:#FFD166;
+  /* حبر النصوص الملوّنة — يتغيّر مع الثيم ليبقى مقروءاً */
+  --green-ink:#2FE0AC; --teal-ink:#3AC7D8; --orange-ink:#FFB56B; --red-ink:#FF8785; --gold-ink:#FFDE8E;
+  --glow:.16; --veil:92%;
   --r:22px; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);
 }
 html[data-theme="light"]{
-  --bg:#F5F8F6; --card:#FFFFFF; --card2:#F0F4F1; --line:#E1E8E3;
-  --txt:#12202B; --muted:#5F7183;
-  --shadow:0 1px 2px rgba(16,40,60,.06),0 8px 24px rgba(16,40,60,.08);
+  --bg:#F4F7F5; --card:#FFFFFF; --card2:#EFF3F0; --line:#DDE5DF;
+  --txt:#12202B; --muted:#5B6C7C;
+  --green:#00A876; --teal:#00879A; --orange:#E07C0B; --red:#DC4A47; --gold:#C89A16;
+  --green-ink:#00714F; --teal-ink:#00616F; --orange-ink:#9C5406; --red-ink:#B32F2C; --gold-ink:#7E5F08;
+  --glow:.10; --veil:100%;
+  --shadow:0 1px 2px rgba(16,40,60,.05),0 6px 18px rgba(16,40,60,.07);
+}
+/* أسطح ملوّنة مشتقة من لون البطاقة — تتجانس تلقائياً مع أي ثيم */
+:root{
+  --t-green:color-mix(in srgb,var(--green) 10%,var(--card));
+  --t-teal:color-mix(in srgb,var(--teal) 10%,var(--card));
+  --t-orange:color-mix(in srgb,var(--orange) 10%,var(--card));
+  --t-red:color-mix(in srgb,var(--red) 9%,var(--card));
+  --t-gold:color-mix(in srgb,var(--gold) 12%,var(--card));
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{
@@ -31,8 +45,8 @@ body{
 body::before{
   content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
   background:
-    radial-gradient(700px 380px at 88% -8%, rgba(0,196,140,.13), transparent 65%),
-    radial-gradient(620px 340px at 4% 4%, rgba(0,166,184,.11), transparent 62%);
+    radial-gradient(760px 420px at 88% -10%, color-mix(in srgb,var(--green) calc(var(--glow)*100%),transparent), transparent 64%),
+    radial-gradient(660px 360px at 4% 2%, color-mix(in srgb,var(--teal) calc(var(--glow)*80%),transparent), transparent 62%);
 }
 #app{position:relative; z-index:1; max-width:1240px; margin:0 auto; padding:0 14px}
 button,input,select,textarea{font-family:inherit; font-size:inherit; color:inherit}
@@ -44,7 +58,7 @@ a{color:var(--teal)}
 /* ===== الترويسة ===== */
 header.top{
   position:sticky; top:0; z-index:40; display:flex; align-items:center; gap:10px;
-  padding:12px 4px; background:color-mix(in srgb,var(--bg) 86%,transparent);
+  padding:12px 4px; background:color-mix(in srgb,var(--bg) 88%,transparent);
   backdrop-filter:blur(14px); border-bottom:1px solid var(--line); flex-wrap:wrap;
 }
 .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px}
@@ -54,8 +68,8 @@ header.top{
   width:38px;height:38px;border-radius:12px;background:var(--card);border:1px solid var(--line);
   display:grid;place-items:center;font-size:16px;transition:.2s
 }
-.icon-btn:hover{border-color:var(--green);transform:translateY(-1px)}
-.save-chip{font-size:11.5px;color:var(--green);opacity:0;transition:opacity .3s;white-space:nowrap;font-weight:700}
+.icon-btn:hover{border-color:var(--green);background:var(--t-green);transform:translateY(-1px)}
+.save-chip{font-size:11.5px;color:var(--green-ink);opacity:0;transition:opacity .3s;white-space:nowrap;font-weight:700}
 .save-chip.on{opacity:1}
 
 /* ===== التبويبات العلوية (سطح المكتب) ===== */
@@ -65,7 +79,8 @@ nav.tabs button{
   white-space:nowrap;padding:9px 15px;border-radius:999px;background:var(--card);
   border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:13.5px;transition:.2s
 }
-nav.tabs button.active{background:linear-gradient(135deg,var(--green),var(--teal));color:#04140F;border-color:transparent}
+nav.tabs button.active{background:linear-gradient(135deg,var(--green),var(--teal));color:#FFF;border-color:transparent}
+html[data-theme="dark"] nav.tabs button.active{color:#04140F}
 
 /* ===== الشاشات ===== */
 .screen{display:none;animation:fadeSlide .3s ease both}
@@ -78,7 +93,7 @@ nav.tabs button.active{background:linear-gradient(135deg,var(--green),var(--teal
 .g3{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
 .g4{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
 .card{
-  background:color-mix(in srgb,var(--card) 92%,transparent);
+  background:color-mix(in srgb,var(--card) var(--veil),transparent);
   border:1px solid var(--line); border-radius:var(--r); padding:18px;
   box-shadow:var(--shadow); backdrop-filter:blur(10px);
   opacity:0; transform:translateY(14px); animation:cardIn .5s ease forwards;
@@ -91,9 +106,10 @@ nav.tabs button.active{background:linear-gradient(135deg,var(--green),var(--teal
 .card h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .card .sub{color:var(--muted);font-size:12.5px}
 .hero{
-  background:linear-gradient(140deg,rgba(0,196,140,.16),rgba(0,166,184,.09) 55%,transparent),
-             color-mix(in srgb,var(--card) 92%,transparent);
-  border-color:rgba(0,196,140,.28);
+  background:linear-gradient(140deg,color-mix(in srgb,var(--green) 14%,transparent),
+             color-mix(in srgb,var(--teal) 8%,transparent) 55%,transparent),
+             color-mix(in srgb,var(--card) var(--veil),transparent);
+  border-color:color-mix(in srgb,var(--green) 30%,var(--line));
 }
 .big-num{font-size:44px;font-weight:800;line-height:1.05;letter-spacing:-1px}
 .unit{font-size:15px;color:var(--muted);font-weight:500}
@@ -102,17 +118,18 @@ nav.tabs button.active{background:linear-gradient(135deg,var(--green),var(--teal
 .bar{height:9px;border-radius:9px;background:var(--card2);overflow:hidden;margin-top:10px}
 .bar > i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--teal),var(--green));width:0;transition:width 1.1s cubic-bezier(.22,1,.36,1)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--card2);border:1px solid var(--line);font-size:12px;font-weight:700}
-.chip.ok{color:var(--green);border-color:rgba(0,196,140,.35)}
-.chip.warn{color:var(--orange);border-color:rgba(255,159,67,.35)}
-.chip.bad{color:var(--red);border-color:rgba(255,94,91,.35)}
+.chip.ok{color:var(--green-ink);background:var(--t-green);border-color:color-mix(in srgb,var(--green) 34%,var(--line))}
+.chip.warn{color:var(--orange-ink);background:var(--t-orange);border-color:color-mix(in srgb,var(--orange) 34%,var(--line))}
+.chip.bad{color:var(--red-ink);background:var(--t-red);border-color:color-mix(in srgb,var(--red) 34%,var(--line))}
 
 /* ===== الأزرار ===== */
 .btn{
   padding:11px 17px;border-radius:14px;font-weight:700;font-size:14px;
   background:var(--card2);border:1px solid var(--line);transition:.2s
 }
-.btn:hover{transform:translateY(-1px);border-color:var(--green)}
-.btn.primary{background:linear-gradient(135deg,var(--green),var(--teal));color:#04140F;border-color:transparent}
+.btn:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--green) 45%,var(--line))}
+.btn.primary{background:linear-gradient(135deg,var(--green),var(--teal));color:#FFF;border-color:transparent;box-shadow:0 3px 12px color-mix(in srgb,var(--green) 32%,transparent)}
+html[data-theme="dark"] .btn.primary{color:#04140F}
 .btn.ghost{background:transparent}
 .btn.sm{padding:7px 12px;font-size:12.5px;border-radius:11px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -124,13 +141,14 @@ input,select,textarea{
   width:100%;padding:11px 13px;border-radius:13px;background:var(--card2);
   border:1px solid var(--line);outline:none;transition:.2s
 }
-input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(0,196,140,.14)}
+input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 18%,transparent)}
 input[type=range]{padding:0;height:30px;background:transparent;border:0}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:var(--card2)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--green);margin-top:-8px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--green);margin-top:-8px;box-shadow:0 2px 8px color-mix(in srgb,var(--green) 45%,transparent)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:8px 13px;border-radius:11px;background:var(--card2);border:1px solid var(--line);font-size:13px;font-weight:600}
-.seg button.on{background:linear-gradient(135deg,var(--green),var(--teal));color:#04140F;border-color:transparent}
+.seg button.on{background:linear-gradient(135deg,var(--green),var(--teal));color:#FFF;border-color:transparent}
+html[data-theme="dark"] .seg button.on{color:#04140F}
 
 /* ===== حلقات الأهداف ===== */
 .rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;text-align:center}
@@ -145,17 +163,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   border-radius:16px;padding:14px;margin-bottom:11px;border:1px solid var(--line);
   background:var(--card2);border-right:4px solid var(--muted)
 }
-.diag.crit{border-right-color:var(--red);background:color-mix(in srgb,var(--red) 9%,var(--card2));animation:calmPulse 3.2s ease-in-out infinite}
-.diag.warn{border-right-color:var(--orange);background:color-mix(in srgb,var(--orange) 8%,var(--card2))}
-.diag.note{border-right-color:var(--gold)}
-.diag.win{border-right-color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--card2))}
-.diag.opp{border-right-color:var(--teal)}
-.diag.exp{border-right-color:var(--gold);background:color-mix(in srgb,var(--gold) 7%,var(--card2))}
+.diag.crit{border-right-color:var(--red);background:var(--t-red);animation:calmPulse 3.2s ease-in-out infinite}
+.diag.warn{border-right-color:var(--orange);background:var(--t-orange)}
+.diag.note{border-right-color:var(--gold);background:var(--t-gold)}
+.diag.win{border-right-color:var(--green);background:var(--t-green)}
+.diag.opp{border-right-color:var(--teal);background:var(--t-teal)}
+.diag.exp{border-right-color:var(--gold);background:var(--t-gold)}
 .diag.exp .t{flex-wrap:wrap;display:flex;align-items:center;gap:7px}
-@keyframes calmPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,94,91,.0)}50%{box-shadow:0 0 0 6px rgba(255,94,91,.09)}}
+@keyframes calmPulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 12%,transparent)}}
 .diag .t{font-weight:800;margin-bottom:5px;font-size:14.5px}
 .diag .b{font-size:13.5px;color:var(--muted);line-height:1.75}
-.diag .act{margin-top:9px;font-size:13px;font-weight:700;color:var(--green)}
+.diag .act{margin-top:9px;font-size:13px;font-weight:700;color:var(--green-ink)}
 .diag ol{margin:8px 8px 0 0;padding-right:18px;font-size:13px;color:var(--muted)}
 .diag ol li{margin-bottom:5px}
 
@@ -168,8 +186,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .item .g{flex:1;min-width:0}
 .item .g b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .g small{color:var(--muted);font-size:11.5px}
-.del{color:var(--red);font-size:15px;padding:4px 7px;border-radius:9px}
-.del:hover{background:rgba(255,94,91,.12)}
+.del{color:var(--red-ink);font-size:15px;padding:4px 7px;border-radius:9px}
+.del:hover{background:var(--t-red)}
 .empty{color:var(--muted);text-align:center;padding:22px;font-size:13px}
 
 /* ===== العادات والشعلة ===== */
@@ -178,15 +196,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   min-width:96px;text-align:center;padding:12px 8px;border-radius:16px;
   background:var(--card2);border:1px solid var(--line);transition:.2s
 }
-.habit.done{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--card2))}
+.habit.done{border-color:color-mix(in srgb,var(--green) 45%,var(--line));background:var(--t-green)}
 .habit .ic{font-size:23px}
 .habit .nm{font-size:11.5px;font-weight:700;margin-top:3px}
-.flame{font-size:12px;color:var(--orange);font-weight:800;display:inline-block}
+.flame{font-size:12px;color:var(--orange-ink);font-weight:800;display:inline-block}
 .flame.hot{animation:flame 1.6s ease-in-out infinite}
 @keyframes flame{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}
 .cal-grid div{aspect-ratio:1;border-radius:8px;background:var(--card2);display:grid;place-items:center;font-size:10.5px;color:var(--muted)}
-.cal-grid div.hit{background:linear-gradient(135deg,var(--green),var(--teal));color:#04140F;font-weight:800}
+.cal-grid div.hit{background:linear-gradient(135deg,var(--green),var(--teal));color:#FFF;font-weight:800}
+html[data-theme="dark"] .cal-grid div.hit{color:#04140F}
 
 /* ===== المقارنة بالصور ===== */
 .cmp{position:relative;border-radius:18px;overflow:hidden;background:var(--card2);aspect-ratio:3/4;max-width:420px;margin:auto;user-select:none}
@@ -204,12 +223,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .bottom .in{display:flex;justify-content:space-around;max-width:560px;margin:auto}
 .bottom button{display:grid;place-items:center;gap:2px;color:var(--muted);font-size:10px;font-weight:700;padding:5px 9px;border-radius:12px}
 .bottom button i{font-style:normal;font-size:19px}
-.bottom button.active{color:var(--green)}
+.bottom button.active{color:var(--green-ink)}
 .fab{
   position:fixed;bottom:78px;left:18px;z-index:51;width:60px;height:60px;border-radius:50%;
-  background:linear-gradient(135deg,var(--green),var(--teal));color:#04140F;font-size:30px;font-weight:700;
-  box-shadow:0 10px 28px rgba(0,196,140,.42);display:grid;place-items:center
+  background:linear-gradient(135deg,var(--green),var(--teal));color:#FFF;font-size:30px;font-weight:700;
+  box-shadow:0 10px 26px color-mix(in srgb,var(--green) 40%,transparent);display:grid;place-items:center
 }
+html[data-theme="dark"] .fab{color:#04140F}
 .fab:active{transform:scale(.93)}
 
 /* ===== النوافذ والتنبيهات ===== */
@@ -222,9 +242,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
   padding:12px 15px;border-radius:15px;background:var(--card);border:1px solid var(--line);
   box-shadow:var(--shadow);font-size:13.5px;font-weight:600;animation:tin .3s ease both
 }
-.toast.ok{border-color:rgba(0,196,140,.45)}
-.toast.warn{border-color:rgba(255,159,67,.45)}
-.toast.bad{border-color:rgba(255,94,91,.45)}
+.toast.ok{border-color:color-mix(in srgb,var(--green) 45%,var(--line));background:var(--t-green)}
+.toast.warn{border-color:color-mix(in srgb,var(--orange) 45%,var(--line));background:var(--t-orange)}
+.toast.bad{border-color:color-mix(in srgb,var(--red) 45%,var(--line));background:var(--t-red)}
 @keyframes tin{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
 .confetti{position:fixed;width:9px;height:14px;z-index:400;pointer-events:none;border-radius:2px}
 footer.legal{margin:26px 0 10px;padding:14px;border-radius:16px;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-size:12px;text-align:center}
@@ -1169,7 +1189,7 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();}
 
 function confetti(n=70){
   if(reduced())return;
-  const cols=['#00C48C','#00A6B8','#FFD166','#FF9F43','#E8EEF6'];
+  const cols=['--green','--teal','--gold','--orange','--txt'].map(v=>css(v)||'#00C48C');
   for(let i=0;i<n;i++){
     const p=document.createElement('div');
     p.className='confetti';
@@ -1460,7 +1480,7 @@ function viewDash(){
           <div class="label">كجم — متوسط 7 أيام</div></div>
         <div style="flex:1"></div>
         <div style="text-align:center">
-          <div class="kpi" style="color:var(--green)" data-count="${lost}" data-dec="1">0</div>
+          <div class="kpi" style="color:var(--green-ink)" data-count="${lost}" data-dec="1">0</div>
           <div class="label">كجم منزّلة</div></div>
       </div>
       <div class="bar"><i data-p="${pct}"></i></div>
@@ -1483,11 +1503,11 @@ function viewDash(){
       <div class="grid g4" style="margin-top:10px">
         <div><div class="kpi" data-count="${ct.target}" data-dec="0">0</div><div class="label">الهدف</div></div>
         <div><div class="kpi" data-count="${food.cal}" data-dec="0">0</div><div class="label">المسجّلة</div></div>
-        <div><div class="kpi" style="color:var(--teal)" data-count="${burn}" data-dec="0">0</div><div class="label">المحروقة</div></div>
-        <div><div class="kpi" style="color:${remaining<0?'var(--orange)':'var(--green)'}"
+        <div><div class="kpi" style="color:var(--teal-ink)" data-count="${burn}" data-dec="0">0</div><div class="label">المحروقة</div></div>
+        <div><div class="kpi" style="color:${remaining<0?'var(--orange-ink)':'var(--green-ink)'}"
              data-count="${remaining}" data-dec="0">0</div><div class="label">المتبقي</div></div>
       </div>
-      ${ct.floored?`<div class="sub" style="margin-top:10px;color:var(--orange)">
+      ${ct.floored?`<div class="sub" style="margin-top:10px;color:var(--orange-ink)">
         ⓘ رفعتُ هدفك تلقائياً إلى ${nf0.format(ct.target)} لأنه الحد الآمن لك (أعلى من BMR و${DB.profile.gender==='female'?'1200':'1500'} سعرة). النزول الأبطأ يحافظ على عضلك وأيضك.</div>`:''}
       <div class="sub" style="margin-top:8px">BMR ${nf0.format(calc.bmr())} · TDEE ${nf0.format(ct.tdee)} · العجز ${nf0.format(ct.deficit)}</div>
     </div>
@@ -1516,7 +1536,7 @@ function viewDash(){
       if(!P.goalWeight)return '<div class="empty">حدد هدفك ليبدأ العدّ التنازلي</div>';
       if(R.reached)return '<div class="diag win" style="margin:0"><div class="b">🏁 وصلت لهدفك — ابدأ مرحلة الحفاظ.</div></div>';
       return `<div class="grid g4">
-        <div class="item"><div class="g"><b style="color:var(--green)">${fmt(R.left)} كجم</b><small>متبقية</small></div></div>
+        <div class="item"><div class="g"><b style="color:var(--green-ink)">${fmt(R.left)} كجم</b><small>متبقية</small></div></div>
         <div class="item"><div class="g"><b>${R.weeks||'—'}</b><small>أسبوعاً متبقياً</small></div></div>
         <div class="item"><div class="g"><b>${R.eta||'—'}</b><small>الوصول المتوقع</small></div></div>
         <div class="item"><div class="g"><b>${fmt(R.nextMilestone)} كجم</b><small>للمحطة القادمة</small></div></div>
@@ -1589,7 +1609,7 @@ function viewGoal(){
       <div class="b">من ${fmt(R.start)} إلى ${fmt(R.cur)} كجم. الآن تبدأ مرحلة الحفاظ، وهي المهارة الحقيقية.</div>
       <div class="act">← ارفع سعراتك 100 أسبوعياً حتى ${nf0.format(ct.tdee)} (رجيم عكسي).</div></div>`:`
     <div class="row" style="align-items:flex-end;gap:16px">
-      <div><div class="big-num" style="color:var(--green)" data-count="${R.left}" data-dec="1">0</div>
+      <div><div class="big-num" style="color:var(--green-ink)" data-count="${R.left}" data-dec="1">0</div>
         <div class="label">كجم متبقية للهدف</div></div>
       <div style="flex:1"></div>
       <div style="text-align:center"><div class="kpi" data-count="${R.done}" data-dec="1">0</div>
@@ -1682,7 +1702,7 @@ function goalPreview(){
   const kg=r/100*cur, left=Math.max(0,cur-goal);
   const weeks=(left>0.05&&kg>0.02)?Math.ceil(left/kg):0;
   const chk=safety.validateGoalWeight(goal);
-  if(goal&&!chk.ok){el.innerHTML=`<b style="color:var(--red)">${esc(chk.msg)}</b>`;return;}
+  if(goal&&!chk.ok){el.innerHTML=`<b style="color:var(--red-ink)">${esc(chk.msg)}</b>`;return;}
   el.innerHTML=weeks?`بهذه الوتيرة: <b>${fmt(kg)} كجم أسبوعياً</b> · الوصول بعد <b>${weeks} أسبوعاً</b> (${addDays(todayISO(),weeks*7)}).`
     :'حدد هدفاً أقل من وزنك الحالي لرؤية التوقع.';
 }
@@ -1728,11 +1748,11 @@ function viewPlan(){
       <div class="list" style="max-height:none">
         ${plan.length?plan.map(p=>{const on=today.done.includes(p.id);
           return `<button class="item" data-act="togglePlan" data-id="${p.id}"
-            style="text-align:right;border-color:${on?'var(--green)':'var(--line)'};
-            background:${on?'color-mix(in srgb,var(--green) 12%,var(--card2))':'var(--card2)'}">
+            style="text-align:right;border-color:${on?'color-mix(in srgb,var(--green) 45%,var(--line))':'var(--line)'};
+            background:${on?'var(--t-green)':'var(--card2)'}">
             <span style="font-size:19px">${p.icon}</span>
             <div class="g"><b style="${on?'text-decoration:line-through;opacity:.75':''}">${esc(p.text)}</b></div>
-            <span style="color:${on?'var(--green)':'var(--muted)'};font-size:17px">${on?'✓':'○'}</span>
+            <span style="color:${on?'var(--green-ink)':'var(--muted)'};font-size:17px">${on?'✓':'○'}</span>
             </button>`;}).join(''):'<div class="empty">لا بنود — أضف بنودك</div>'}
       </div>
       <label class="f" style="margin-top:12px"><span>ملاحظة اليوم (ما الذي ساعدك أو أعاقك؟)</span>
@@ -1853,7 +1873,7 @@ function viewWeight(){
             <input type="number" step="0.1" id="m_${k}" value="${m?(m[k]??''):''}"></label>`).join('')}
       </div>
       <button class="btn primary" data-act="saveMeasure">حفظ المقاسات</button>
-      ${bf!==null?`<div class="sub" style="margin-top:10px">نسبة الدهون التقديرية (معادلة البحرية الأمريكية): <b style="color:var(--green)">${fmt(bf)}%</b> · الكتلة النحيفة ${fmt(calc.leanMass())} كجم</div>`
+      ${bf!==null?`<div class="sub" style="margin-top:10px">نسبة الدهون التقديرية (معادلة البحرية الأمريكية): <b style="color:var(--green-ink)">${fmt(bf)}%</b> · الكتلة النحيفة ${fmt(calc.leanMass())} كجم</div>`
         :`<div class="sub" style="margin-top:10px">أدخل الخصر والرقبة${DB.profile.gender==='female'?' والورك':''} لحساب نسبة الدهون تقديرياً.</div>`}
     </div>
   </div>
@@ -1959,7 +1979,7 @@ function renderFoodSearch(q){
   box.innerHTML=list.length?list.map(f=>`<div class="item">
     <div class="g"><b>${esc(f.name)}</b><small>لكل 100 جم: ${f.per100g.cal} سعرة · ب ${f.per100g.p} · ك ${f.per100g.c} · د ${f.per100g.f}</small></div>
     <button class="btn sm" data-act="addFood" data-id="${f.id}">إضافة</button>
-    <button class="del" data-act="favFood" data-id="${f.id}" style="color:${f.isFavorite?'var(--gold)':'var(--muted)'}">★</button>
+    <button class="del" data-act="favFood" data-id="${f.id}" style="color:${f.isFavorite?'var(--gold-ink)':'var(--muted)'}">★</button>
     </div>`).join('') : '<div class="empty">لا نتائج — أضفه كصنف مخصص</div>';
 }
 
@@ -2230,9 +2250,9 @@ function whatIf(){
   const weeklyPct=safeDiv(daily*7/7700,cur,0)*100;
   const n=$('#wiNote');
   if(cal<calc.calorieFloor())
-    n.innerHTML='<b style="color:var(--red)">هذا الرقم تحت حدّك الآمن — لن أوصي به مهما كانت النتيجة المتوقعة.</b>';
+    n.innerHTML='<b style="color:var(--red-ink)">هذا الرقم تحت حدّك الآمن — لن أوصي به مهما كانت النتيجة المتوقعة.</b>';
   else if(weeklyPct>1.2)
-    n.innerHTML='<b style="color:var(--orange)">هذه الوتيرة أسرع من 1.2% أسبوعياً — أعلى من الحد المسموح، وستكلفك عضلاً.</b>';
+    n.innerHTML='<b style="color:var(--orange-ink)">هذه الوتيرة أسرع من 1.2% أسبوعياً — أعلى من الحد المسموح، وستكلفك عضلاً.</b>';
   else if(daily<=0)
     n.innerHTML='هذا سيناريو ثبات أو زيادة — مفيد كمرحلة صيانة مخطط لها.';
   else n.innerHTML=`وتيرة ${fmt(weeklyPct)}% أسبوعياً — ${weeklyPct<0.4?'بطيئة لكنها آمنة ومستدامة جداً':'داخل النطاق الآمن الموصى به'}.`;
@@ -2319,7 +2339,7 @@ function viewSettings(){
       </div>
       <div class="row" style="margin-top:10px">
         <button class="btn" data-act="demoData">🧪 تحميل بيانات تجريبية</button>
-        <button class="btn" data-act="reset" style="color:var(--red)">إعادة تعيين كاملة</button>
+        <button class="btn" data-act="reset" style="color:var(--red-ink)">إعادة تعيين كاملة</button>
       </div>
       <input type="file" id="fileIn" accept="application/json" style="display:none">
       <div class="sub" style="margin-top:12px">التخزين الحالي: ${storageAdapter.isMemory()?'الذاكرة فقط (صدّر بياناتك قبل الإغلاق)':'IndexedDB على جهازك'}.
@@ -2373,10 +2393,10 @@ function drawTrendChart(id,compact){
     if(el)el.parentElement.innerHTML='<div class="empty">سجّل وزنك ليظهر خط الاتجاه</div>';return;}
   const data=tr.slice(-(compact?60:180));
   const ds=[{label:'خط الاتجاه (EMA)',data:data.map(d=>d.ema),borderColor:css('--green'),
-      backgroundColor:'rgba(0,196,140,.10)',borderWidth:3,tension:.35,pointRadius:0,fill:true}];
+      backgroundColor:css('--green')+'22',borderWidth:3,tension:.35,pointRadius:0,fill:true}];
   if(DB.settings.showDailyWeight)
-    ds.push({label:'الوزن اليومي',data:data.map(d=>d.weight),borderColor:'rgba(140,154,174,.35)',
-      borderWidth:0,pointRadius:2.5,pointBackgroundColor:'rgba(140,154,174,.5)',showLine:false});
+    ds.push({label:'الوزن اليومي',data:data.map(d=>d.weight),borderColor:css('--muted')+'55',
+      borderWidth:0,pointRadius:2.5,pointBackgroundColor:css('--muted')+'80',showLine:false});
   const goal=num(DB.profile.goalWeight);
   if(goal)ds.push({label:'الهدف',data:data.map(()=>goal),borderColor:css('--gold'),
     borderWidth:1.5,borderDash:[6,6],pointRadius:0});
@@ -2388,7 +2408,7 @@ function drawDailyChart(){
     labels.push(d.slice(5));steps.push(l?num(l.steps):null);
     sleep.push(l?num(l.sleepHours):null);mood.push(l?num(l.mood):null);}
   mk('cDaily',{type:'bar',data:{labels,datasets:[
-    {label:'الخطوات',data:steps,backgroundColor:'rgba(255,209,102,.55)',borderRadius:6,yAxisID:'y'},
+    {label:'الخطوات',data:steps,backgroundColor:css('--gold')+'8C',borderRadius:6,yAxisID:'y'},
     {label:'النوم (ساعة)',data:sleep,type:'line',borderColor:css('--teal'),borderWidth:2.5,tension:.35,pointRadius:2,yAxisID:'y1'},
     {label:'المزاج',data:mood,type:'line',borderColor:css('--green'),borderWidth:2,tension:.35,pointRadius:2,yAxisID:'y1'}]},
     options:baseOpts({scales:{
@@ -2407,7 +2427,7 @@ function drawReports(){
     const v=Object.values(byDay);
     wl.push(end.slice(5)); calAvg.push(v.length?Math.round(avg(v)):null);}
   mk('rCal',{type:'bar',data:{labels:wl,datasets:[
-    {label:'متوسط السعرات اليومي',data:calAvg,backgroundColor:'rgba(0,196,140,.55)',borderRadius:7},
+    {label:'متوسط السعرات اليومي',data:calAvg,backgroundColor:css('--green')+'8C',borderRadius:7},
     {label:'الهدف',data:wl.map(()=>target),type:'line',borderColor:css('--gold'),borderWidth:2,borderDash:[6,6],pointRadius:0}]},
     options:baseOpts()});
   /* الماكروز */
@@ -2427,7 +2447,7 @@ function drawReports(){
   Object.entries(byDay2).forEach(([d,c])=>buckets[new Date(d+'T12:00:00').getDay()].push(c));
   mk('rDow',{type:'bar',data:{labels:names,datasets:[{label:'متوسط السعرات',
     data:buckets.map(b=>b.length?Math.round(avg(b)):null),
-    backgroundColor:buckets.map((b,i)=>(i===5||i===6)?'rgba(255,159,67,.7)':'rgba(0,166,184,.65)'),borderRadius:8}]},
+    backgroundColor:buckets.map((b,i)=>(i===5||i===6)?css('--orange')+'B3':css('--teal')+'A6'),borderRadius:8}]},
     options:baseOpts({plugins:{legend:{display:false}}})});
   /* الارتباطات */
   const pts=DB.dailyLogs.filter(d=>num(d.sleepHours)>0&&num(d.hunger)>0)
@@ -2674,7 +2694,7 @@ function handleAction(act,d,el){
         <div class="sub">سيُحذف كل شيء نهائياً: الأوزان، الطعام، التمارين، العادات، الصور. صدّر نسخة JSON أولاً إن أردت الاحتفاظ بها.</div>
         <div class="row" style="margin-top:14px">
           <button class="btn" data-act="exportJSON">تصدير أولاً</button>
-          <button class="btn" style="color:var(--red)" data-act="confirmReset">نعم، احذف كل شيء</button>
+          <button class="btn" style="color:var(--red-ink)" data-act="confirmReset">نعم، احذف كل شيء</button>
           <button class="btn primary" data-act="closeModal">إلغاء</button></div>`);
     },
     async confirmReset(){
