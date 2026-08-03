@@ -58,14 +58,14 @@ a{color:var(--teal)}
 /* ===== الترويسة ===== */
 header.top{
   position:sticky; top:0; z-index:40; display:flex; align-items:center; gap:10px;
-  padding:12px 4px; background:color-mix(in srgb,var(--bg) 88%,transparent);
+  padding:12px 0 0; background:color-mix(in srgb,var(--bg) 88%,transparent);
   backdrop-filter:blur(14px); border-bottom:1px solid var(--line); flex-wrap:wrap;
 }
-.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px}
-.brand .dot{width:11px;height:11px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--teal));box-shadow:0 0 14px var(--green)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;flex:0 0 auto}
+.brand .dot{flex:0 0 auto;width:11px;height:11px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--teal));box-shadow:0 0 14px var(--green)}
 .spacer{flex:1}
 .icon-btn{
-  width:38px;height:38px;border-radius:12px;background:var(--card);border:1px solid var(--line);
+  flex:0 0 auto;width:38px;height:38px;border-radius:12px;background:var(--card);border:1px solid var(--line);
   display:grid;place-items:center;font-size:16px;transition:.2s
 }
 .icon-btn:hover{border-color:var(--green);background:var(--t-green);transform:translateY(-1px)}
@@ -73,11 +73,14 @@ header.top{
 .save-chip.on{opacity:1}
 
 /* ===== التبويبات العلوية (سطح المكتب) ===== */
-nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+nav.tabs{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  flex:1 0 100%;width:100%;margin:0 -14px;padding:10px 14px;scroll-padding-inline:14px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{
-  white-space:nowrap;padding:9px 15px;border-radius:999px;background:var(--card);
-  border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:13.5px;transition:.2s
+  flex:0 0 auto;white-space:nowrap;padding:9px 15px;border-radius:999px;background:var(--card);
+  border:1px solid var(--line);color:var(--muted);font-weight:700;font-size:13.5px;transition:.2s;
+  line-height:1.5;display:inline-flex;align-items:center;gap:6px
 }
 nav.tabs button.active{background:linear-gradient(135deg,var(--green),var(--teal));color:#FFF;border-color:transparent}
 html[data-theme="dark"] nav.tabs button.active{color:#04140F}
@@ -1409,7 +1412,7 @@ const BOTTOM=['dash','goal','plan','food','experts'];
 let current='dash';
 function buildNav(){
   $('#tabs').innerHTML=SCREENS.map(s=>
-    `<button data-go="${s.id}" class="${s.id===current?'active':''}">${s.i} ${s.n}</button>`).join('');
+    `<button data-go="${s.id}" class="${s.id===current?'active':''}"><span>${s.i}</span><span>${s.n}</span></button>`).join('');
   $('#bottomNav').innerHTML=BOTTOM.map(id=>{const s=SCREENS.find(x=>x.id===id);
     return `<button data-go="${id}" class="${id===current?'active':''}"><i>${s.i}</i>${s.n}</button>`;}).join('');
 }
@@ -2903,7 +2906,7 @@ function loadDemo(){
   DB.habits.forEach(recalcStreak);
   DB.personalRecords={'سكوات بالبار':{weight:80,reps:8,date:addDays(todayISO(),-24)},
     'ضغط صدر بالدمبل':{weight:30,reps:10,date:addDays(todayISO(),-31)}};
-  save(); render();
+  save(); closeModal(); render();
   toast('حُمّلت 120 يوماً من البيانات — تتضمن سيناريو ثبات 3 أسابيع وتأثير نهاية الأسبوع. افتح «مركز التحليل».','ok',8000);
   setTimeout(()=>go('advisor'),900);
 }
