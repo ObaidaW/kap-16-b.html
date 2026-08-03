@@ -55,7 +55,7 @@ header.top{
   display:grid;place-items:center;font-size:16px;transition:.2s
 }
 .icon-btn:hover{border-color:var(--green);transform:translateY(-1px)}
-.save-chip{font-size:12px;color:var(--green);opacity:0;transition:opacity .3s}
+.save-chip{font-size:11.5px;color:var(--green);opacity:0;transition:opacity .3s;white-space:nowrap;font-weight:700}
 .save-chip.on{opacity:1}
 
 /* ===== التبويبات العلوية (سطح المكتب) ===== */
@@ -150,6 +150,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .diag.note{border-right-color:var(--gold)}
 .diag.win{border-right-color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--card2))}
 .diag.opp{border-right-color:var(--teal)}
+.diag.exp{border-right-color:var(--gold);background:color-mix(in srgb,var(--gold) 7%,var(--card2))}
+.diag.exp .t{flex-wrap:wrap;display:flex;align-items:center;gap:7px}
 @keyframes calmPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,94,91,.0)}50%{box-shadow:0 0 0 6px rgba(255,94,91,.09)}}
 .diag .t{font-weight:800;margin-bottom:5px;font-size:14.5px}
 .diag .b{font-size:13.5px;color:var(--muted);line-height:1.75}
@@ -373,9 +375,26 @@ function blankDB(){
       medicalFlags:[],hasGym:'home',onboarded:false},
     weightLogs:[],measurements:[],foodLogs:[],workoutLogs:[],dailyLogs:[],
     habits:defaultHabits(),foodLibrary:[],milestones:[],personalRecords:{},
+    /* خطة الهدف — لماذا تريد النزول، والموعد، والمراحل الوسيطة */
+    goalPlan:{why:'',targetDate:'',stageGoal:null,createdAt:todayISO(),history:[]},
+    /* الخطة اليومية التي يتّبعها المستخدم + سجلّها اليومي */
+    dailyPlan:defaultPlan(), planLogs:[],
     settings:{theme:'dark',language:'ar',showDailyWeight:true,reminderTimes:[],units:'metric',
-      seenDisclaimer:false,lastBackup:null}
+      seenDisclaimer:false,lastBackup:null,autoSave:true}
   };
+}
+/* بنود الخطة اليومية الافتراضية — قابلة للتعديل والإضافة والحذف */
+function defaultPlan(){
+  return [
+    {id:'p1',icon:'🥚',text:'بروتين في كل وجبة (3 وجبات)'},
+    {id:'p2',icon:'💧',text:'كوب ماء قبل كل وجبة بـ20 دقيقة'},
+    {id:'p3',icon:'🥗',text:'نصف الطبق خضار في الغداء والعشاء'},
+    {id:'p4',icon:'👟',text:'8000 خطوة أو أكثر'},
+    {id:'p5',icon:'⚖️',text:'وزن الطعام بالميزان لا بالعين'},
+    {id:'p6',icon:'😴',text:'النوم 7 ساعات على الأقل'},
+    {id:'p7',icon:'🚫',text:'لا سعرات سائلة (عصائر ومشروبات محلّاة)'},
+    {id:'p8',icon:'📝',text:'تسجيل كل ما أكلته اليوم'}
+  ];
 }
 function defaultHabits(){
   return [
@@ -654,7 +673,50 @@ const calc={
     return DB.workoutLogs.filter(w=>w.date>=s&&w.type==='مقاومة').length;},
   weeksOnDeficit(){
     const sd=DB.profile.startDate||todayISO();
-    return Math.max(0,Math.floor(daysBetween(sd,todayISO())/7));}
+    return Math.max(0,Math.floor(daysBetween(sd,todayISO())/7));},
+
+  /* ===== كم المتبقي؟ — كل أرقام الرحلة في مكان واحد ===== */
+  remaining(){
+    const P=DB.profile;
+    const start=num(P.startWeight), goal=num(P.goalWeight);
+    const cur=this.avgWeight(7)??this.currentWeight();
+    const total=Math.max(0,start-goal);              /* المطلوب كاملاً */
+    const done=clamp(start-cur,0,total||Infinity);   /* المنجَز */
+    const left=Math.max(0,cur-goal);                 /* المتبقي بالكيلو */
+    const pct=total?clamp(done/total*100,0,100):0;
+    /* المعدل الفعلي أولاً، وإن لم يتوفر فالمعدل المستهدف */
+    const actual=this.actualRateKg();
+    const planned=num(P.goalRatePct,0.7)/100*cur;    /* كجم/أسبوع مستهدف */
+    const rate=(actual&&actual>0.05)?actual:planned;
+    const weeks=(left>0.05&&rate>0.02)?Math.ceil(left/rate):0;
+    const eta=weeks?addDays(todayISO(),weeks*7):null;
+    /* إجمالي العجز الحراري المتبقي — 7700 سعرة لكل كيلو شحم */
+    const kcalLeft=Math.round(left*7700);
+    /* المرحلة القادمة: كل 5% من وزن البداية أو 5 كجم، أيهما أقرب */
+    const step=Math.min(5,Math.max(2,start*0.05));
+    const nextMilestone=left>0?Math.max(0,Math.round((cur-Math.max(goal,cur-step))*10)/10):0;
+    /* stalled = بيانات كافية لكن المعدل الفعلي صفر تقريباً (ثبات حقيقي) */
+    const stalled=(actual!==null&&actual<=0.05);
+    return {start,goal,cur,total,done,left:Math.round(left*10)/10,pct,stalled,
+      rate:Math.round(rate*100)/100,rateIsActual:!!(actual&&actual>0.05),
+      weeks,eta,kcalLeft,nextMilestone,
+      daysLeft:weeks?weeks*7:0,reached:left<=0.3&&!!goal};
+  },
+  /* هل الموعد الذي اختاره المستخدم واقعي وآمن؟ */
+  checkTargetDate(dateISO){
+    const r=this.remaining();
+    if(!dateISO||!r.left)return null;
+    const days=daysBetween(todayISO(),dateISO);
+    if(days<7)return {ok:false,reason:'short',
+      msg:'الموعد قريب جداً. أي خطة تَعِد بنتيجة خلال أيام تعتمد على الماء لا على الشحم.'};
+    const needPerWeek=r.left/(days/7);
+    const pct=safeDiv(needPerWeek,r.cur,0)*100;
+    if(pct>1.2)return {ok:false,reason:'fast',needPerWeek:Math.round(needPerWeek*100)/100,
+      pct:Math.round(pct*100)/100,
+      safeDate:addDays(todayISO(),Math.ceil(r.left/(r.cur*0.01))*7),
+      msg:`للوصول في هذا الموعد تحتاج نزول ${fmt(needPerWeek)} كجم أسبوعياً = ${fmt(pct)}% من وزنك — أسرع من الحد الآمن 1.2%. لن أبني لك خطة على هذا الإيقاع.`};
+    return {ok:true,needPerWeek:Math.round(needPerWeek*100)/100,pct:Math.round(pct*100)/100};
+  }
 };
 </script>
 <script>
@@ -714,6 +776,109 @@ const safety={
    7) محرّك التحليل والنصائح — runHealthAdvisor()
    كل رسالة: ما حدث + لماذا + إجراء واحد اليوم.
    ============================================================ */
+/* ============================================================
+   6.5) لجنة الخبراء — صوتان بأربعين سنة ممارسة لكل منهما
+   كل ملاحظة مبنية على بياناتك أنت، لا على نصيحة عامة.
+   ============================================================ */
+const EXPERTS={
+  nutrition:{name:'د. سليم — أخصائي تغذية إكلينيكي',years:40,icon:'🥗',
+    intro:'أربعون سنة في العيادة علّمتني أن المشكلة نادراً ما تكون في المعلومة، وغالباً في التطبيق اليومي.'},
+  loss:{name:'أ. كريم — خبير إنزال الوزن وتغيير تكوين الجسم',years:40,icon:'📉',
+    intro:'أربعون سنة مع آلاف الحالات علّمتني أن من ينزل ببطء هو الوحيد الذي لا يعود لوزنه القديم.'}
+};
+function expertPanel(){
+  const t=todayISO(), out=[];
+  const R=calc.remaining(), M=calc.macros(), ct=calc.calorieTarget();
+  const w=calc.currentWeight();
+  const push=(k,head,body,action)=>out.push(Object.assign({},EXPERTS[k],{key:k,head,body,action}));
+  const protein=avgMacro('protein',7), fiber=avgMacro('fiber',7);
+  const sleep=avgField('sleepHours',7), steps=avgSteps(7);
+  const res=calc.resistanceSessions(7), rate=calc.weeklyRatePct(0);
+  const logged=[...new Set(DB.foodLogs.filter(f=>f.date>=addDays(t,-6)).map(f=>f.date))].length;
+  const wkGap=weekendGapPct();
+  const safe=safety.restrictionAllowed();
+
+  /* ---- صوت أخصائي التغذية ---- */
+  if(!safe){
+    push('nutrition','الأولوية الآن ليست النزول',
+      'في أربعين سنة، أوقفتُ خطط مرضى كثيرين عند هذه النقطة تحديداً، ولم أندم مرة واحدة. جسمك يرسل إشارة، والإصرار على العجز الحراري الآن يحوّل مشكلة بسيطة إلى مشكلة طويلة.',
+      'ارجع لسعرات الثبات اليوم، وراجع طبيباً. الوزن سينتظرك، وصحتك لا تنتظر.');
+  }else{
+    if(logged<3){
+      push('nutrition','لا أستطيع تعديل ما لا أراه',
+        `سجّلت ${logged} أيام فقط من آخر سبعة. أكثر جملة سمعتها في عيادتي: «أنا لا آكل شيئاً ولا أنزل». وفي كل مرة تقريباً، كان التسجيل الدقيق لأسبوع واحد يكشف 400–700 سعرة يومية لم يكن أحد يراها — الزيت، والقضمات أثناء الطبخ، والصلصات.`,
+        'سجّل كل شيء سبعة أيام متصلة، ولو تجاوزت هدفك. الهدف معرفة الحقيقة لا تجميل الرقم.');
+    }else if(protein!==null&&w&&protein/w<1.6){
+      push('nutrition','ارفع البروتين قبل أن تخفض السعرات',
+        `بروتينك ${fmt(protein,0)} جم يومياً، وهدفك ${M.protein} جم. أول ما أفعله مع أي حالة ثبات ليس خفض السعرات — بل رفع البروتين ضمن نفس السعرات. البروتين يشبعك أكثر لكل سعرة، ويستهلك 20–30% من طاقته في هضمه، ويمنع جسمك من استهلاك عضلك.`,
+        `أضف ${Math.max(20,Math.round(M.protein-protein))} جم بروتين اليوم: بيضتان + علبة زبادي يوناني تكفيان تقريباً.`);
+    }else{
+      push('nutrition','أنت تطبّق الأساس بشكل صحيح',
+        `بروتينك ${fmt(protein,0)} جم وتسجيلك منتظم. هذا بالضبط ما يفصل من يصل عمن يتوقف. في تجربتي، الحالات التي تحافظ على البروتين والتسجيل هي التي تعبر مراحل الثبات بلا دراما.`,
+        'حافظ على ما تفعله، ولا تضف تعقيداً لا تحتاجه.');
+    }
+    if(fiber!==null&&fiber<M.fiber*0.7)
+      push('nutrition','الألياف هي سلاحك ضد الجوع',
+        `أليافك ${fmt(fiber,0)} جم مقابل ${M.fiber} جم. الخضار والبقوليات تعطيك حجماً كبيراً في المعدة بسعرات قليلة. مرضاي الذين ملأوا نصف الطبق خضاراً لم يشتكوا من الجوع تقريباً، رغم أن سعراتهم كانت نفسها.`,
+        'ابدأ الغداء والعشاء بطبق سلطة أو شوربة خضار قبل أي شيء آخر.');
+    if(wkGap!==null&&wkGap>15)
+      push('nutrition','عطلتك تأكل أسبوعك',
+        `سعرات عطلتك أعلى بـ${fmt(wkGap)}%. في العيادة كنت أرسم للمريض جدول أسبوعه فيرى بعينه أن يومين ألغيا خمسة. المنع لا ينفع — التخطيط ينفع.`,
+        'اختر وجبة واحدة حرة في العطلة، وسجّلها مسبقاً في خطتك بدل أن تفاجئك.');
+  }
+
+  /* ---- صوت خبير إنزال الوزن ---- */
+  if(!safe){
+    push('loss','لا خطة نزول اليوم',
+      'رأيت من حاول «إكمال الطريق» رغم إشارات جسده، وخسر أشهراً كان يمكن أن تكون تقدماً. التوقف المؤقت ليس تراجعاً، بل قرار محترف.',
+      'ثبّت وزنك أسبوعين على الأقل بعد استشارة طبيبك، ثم نعيد البناء بهدوء.');
+  }else if(R.reached){
+    push('loss','الآن يبدأ الجزء الصعب فعلاً',
+      'وصلت لهدفك. في أربعين سنة رأيت أن النزول ينجح فيه الأغلبية، والحفاظ ينجح فيه القلة — لأن الناس يعاملون الوصول كخط نهاية لا كبداية مرحلة.',
+      `ارفع سعراتك 100 سعرة أسبوعياً حتى تصل ${nf0.format(ct.tdee)} تقريباً، وزِن نفسك مرتين أسبوعياً لثلاثة أشهر.`);
+  }else{
+    if(R.left>0){
+      const honest=R.rateIsActual
+        ? `بمعدلك الفعلي (${fmt(R.rate)} كجم أسبوعياً) تحتاج ${R.weeks} أسبوعاً تقريباً — أي حتى ${R.eta}.`
+        : R.stalled
+          ? `لن أجاملك: نزولك متوقف عملياً منذ أسابيع، فرقم «${R.weeks} أسبوعاً» مبني على وتيرتك المستهدفة لا على واقعك. أصلح سبب الثبات أولاً، ثم يصبح الموعد حقيقياً.`
+          : `لم يتوفر معدل فعلي كافٍ بعد، فحسبتُ على وتيرتك المستهدفة ${fmt(R.rate)} كجم أسبوعياً: ${R.weeks} أسبوعاً تقريباً.`;
+      push('loss','رقمك المتبقي بصراحة',
+        `أمامك ${fmt(R.left)} كجم = ${nf0.format(R.kcalLeft)} سعرة عجز تراكمي. ${honest} أعرف أن الرقم يبدو طويلاً، لكن هذه المدة ستمر سواء بدأت أو لم تبدأ. الفرق الوحيد أين ستكون في نهايتها.`,
+        `لا تفكر في ${fmt(R.left)} كجم — فكّر في ${fmt(R.nextMilestone||R.left)} كجم القادمة فقط.`);
+    }
+    if(rate!==null&&rate>1.2)
+      push('loss','أنت تنزل أسرع مما ينبغي',
+        `${fmt(rate)}% هذا الأسبوع. كل حالة ارتداد رأيتها تقريباً بدأت بنزول سريع أعجب صاحبه. السرعة تعني عضلاً مفقوداً، وأيضاً أبطأ، وجوعاً لا تقاومه إرادة.`,
+        'ارفع سعراتك 200 اليوم. النزول الأبطأ ليس تنازلاً — هو ما يجعل النتيجة تبقى.');
+    else if(res<2)
+      push('loss','بلا مقاومة، أنت تخسر النوع الخطأ من الوزن',
+        `${res} جلسة مقاومة هذا الأسبوع. الفرق بين شخصين نزلا 10 كجم قد يكون كاملاً في هذه النقطة: أحدهما بدا أصغر ومترهلاً، والآخر بدا مشدوداً. الميزان أعطاهما نفس الرقم.`,
+        'جلستان أسبوعياً، 30 دقيقة، حتى في البيت بوزن الجسم. ابدأ اليوم.');
+    else if(steps&&steps<7000)
+      push('loss','حركتك اليومية أهم من تمرينك',
+        `متوسط خطواتك ${nf0.format(steps)}. جلسة كارديو تحرق 300 سعرة مرة، والمشي اليومي يحرق أضعافها عبر الأسبوع بلا إرهاق ولا شهية زائدة.`,
+        'أضف 20 دقيقة مشي بعد أكبر وجبة اليوم.');
+    else if(sleep!==null&&sleep<6.5)
+      push('loss','نومك يعمل ضدك',
+        `${fmt(sleep)} ساعة. في تجربتي، الحالة التي تنام 5 ساعات تحتاج انضباطاً مضاعفاً لتحقق نصف النتيجة — لأنها تقاوم هرموناتها لا طعامها.`,
+        'اجعل النوم بنداً في خطتك اليومية، لا رفاهية بعدها.');
+    else
+      push('loss','استمر — أنت في الإيقاع الصحيح',
+        `وتيرتك ومقاومتك وحركتك في النطاق السليم. أصعب ما أقنع به الناس أن «لا تفعل شيئاً جديداً» نصيحة صحيحة. أغلب من يفسد تقدمه يفسده بتغيير مبكر لا بخطأ.`,
+        'لا تغيّر شيئاً هذا الأسبوع. كرّر ما تفعله بالضبط.');
+  }
+  return out;
+}
+function expertHTML(e){
+  return `<div class="diag exp">
+    <div class="t">${e.icon} ${esc(e.name)} <span class="chip" style="font-size:10.5px">${e.years} سنة خبرة</span></div>
+    <div class="b" style="font-style:italic;opacity:.8;margin-bottom:6px">«${esc(e.intro)}»</div>
+    <div class="t" style="font-size:14px">${esc(e.head)}</div>
+    <div class="b">${esc(e.body)}</div>
+    <div class="act">← ${esc(e.action)}</div></div>`;
+}
+
 function runHealthAdvisor(){
   const out=[];
   const P=DB.profile, t=todayISO();
@@ -1077,6 +1242,50 @@ function save(silent){
     }catch(e){toast('تعذّر الحفظ على هذا المتصفح — استخدم «تصدير JSON» للاحتفاظ ببياناتك','warn',6000);}
   },200);
 }
+/* ===== الحفظ التلقائي =====
+   يلتقط أي تغيير في أي حقل ويحفظه فوراً بلا زر وبلا إعادة رسم (حتى لا يضيع التركيز).
+   الحقول التي يمكن أن تُخالف حواجز السلامة (كالوزن المستهدف) لا تُحفظ إلا إن كانت صالحة. */
+function markSaved(){
+  const c=$('#saveChip'); if(!c)return;
+  const now=new Date();
+  c.textContent='✓ حُفظ تلقائياً '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  c.classList.add('on');
+  clearTimeout(markSaved._t); markSaved._t=setTimeout(()=>c.classList.remove('on'),2600);
+}
+function autoSaveField(el){
+  if(!el||!el.id&&!el.dataset.autosave)return;
+  const t=todayISO(), id=el.id||'';
+  let touched=true;
+  if(id==='planNote'){
+    let l=DB.planLogs.find(x=>x.date===t);
+    if(!l){l={date:t,done:[],note:''};DB.planLogs.push(l);}
+    l.note=el.value;
+  }else if(id==='gWhy'||id==='gDate'){
+    DB.goalPlan=DB.goalPlan||{history:[]};
+    DB.goalPlan[id==='gWhy'?'why':'targetDate']=el.value;
+  }else if(id==='gRate'){
+    DB.profile.goalRatePct=safety.clampRate(num(el.value,0.7));
+  }else if(id==='gWeight'){
+    const g=num(el.value);
+    if(g&&safety.validateGoalWeight(g).ok)DB.profile.goalWeight=g; else touched=false;
+  }else if(id==='dSteps'||id==='dWater'||id==='dSleep'){
+    const r=ensureDaily(t);
+    r[{dSteps:'steps',dWater:'waterMl',dSleep:'sleepHours'}[id]]=num(el.value)||null;
+  }else if(id.startsWith('m_')){
+    let m=DB.measurements.find(x=>x.date===t);
+    if(!m){m={date:t};DB.measurements.push(m);}
+    m[id.slice(2)]=num(el.value)||null;
+  }else touched=false;
+  if(touched){save(true);markSaved();}
+}
+document.addEventListener('input',e=>{if(DB.settings.autoSave!==false)autoSaveField(e.target);});
+document.addEventListener('change',e=>{if(DB.settings.autoSave!==false)autoSaveField(e.target);});
+/* حفظ فوري عند إغلاق الصفحة أو تبديل التبويب */
+addEventListener('beforeunload',()=>{try{clearTimeout(saveTimer);
+  localStorage.setItem('hcc-emergency',JSON.stringify({at:Date.now(),data:DB}));}catch(e){}});
+addEventListener('visibilitychange',()=>{if(document.hidden)save(true);});
+setInterval(()=>{if(DB.settings.autoSave!==false)save(true);},30000);
+
 async function load(){
   try{
     const s=await storageAdapter.load('kv','state');
@@ -1086,6 +1295,11 @@ async function load(){
       DB.profile=Object.assign(base.profile,s.profile||{});
       DB.settings=Object.assign(base.settings,s.settings||{});
       if(!Array.isArray(DB.habits)||!DB.habits.length)DB.habits=defaultHabits();
+      /* توافق مع النسخ الأقدم من البيانات المحفوظة */
+      if(!Array.isArray(DB.dailyPlan)||!DB.dailyPlan.length)DB.dailyPlan=defaultPlan();
+      if(!Array.isArray(DB.planLogs))DB.planLogs=[];
+      if(!DB.goalPlan||typeof DB.goalPlan!=='object')
+        DB.goalPlan={why:'',targetDate:'',stageGoal:null,createdAt:todayISO(),history:[]};
       window.DB=DB;
     }
   }catch(e){}
@@ -1159,6 +1373,9 @@ function importJSON(file){
    ============================================================ */
 const SCREENS=[
   {id:'dash',   n:'لوحة القيادة', i:'📊'},
+  {id:'goal',   n:'الهدف والمتبقي', i:'🎯'},
+  {id:'plan',   n:'خطتي اليومية', i:'✅'},
+  {id:'experts',n:'لجنة الخبراء', i:'👨‍⚕️'},
   {id:'weight', n:'الوزن والقياسات', i:'⚖️'},
   {id:'food',   n:'الطعام', i:'🍽️'},
   {id:'workout',n:'التمارين', i:'🏋️'},
@@ -1168,7 +1385,7 @@ const SCREENS=[
   {id:'advisor',n:'مركز التحليل', i:'🧠'},
   {id:'settings',n:'الإعدادات', i:'⚙️'}
 ];
-const BOTTOM=['dash','food','weight','workout','advisor'];
+const BOTTOM=['dash','goal','plan','food','experts'];
 let current='dash';
 function buildNav(){
   $('#tabs').innerHTML=SCREENS.map(s=>
@@ -1199,6 +1416,9 @@ const afterRender={};
 function screenHTML(id){
   switch(id){
     case 'dash':return viewDash();
+    case 'goal':return viewGoal();
+    case 'plan':return viewPlan();
+    case 'experts':return viewExperts();
     case 'weight':return viewWeight();
     case 'food':return viewFood();
     case 'workout':return viewWorkout();
@@ -1291,6 +1511,37 @@ function viewDash(){
   </div>
 
   <div class="card" style="margin-bottom:14px">
+    <h3>🎯 المتبقي للهدف</h3>
+    ${(function(){const R=calc.remaining();
+      if(!P.goalWeight)return '<div class="empty">حدد هدفك ليبدأ العدّ التنازلي</div>';
+      if(R.reached)return '<div class="diag win" style="margin:0"><div class="b">🏁 وصلت لهدفك — ابدأ مرحلة الحفاظ.</div></div>';
+      return `<div class="grid g4">
+        <div class="item"><div class="g"><b style="color:var(--green)">${fmt(R.left)} كجم</b><small>متبقية</small></div></div>
+        <div class="item"><div class="g"><b>${R.weeks||'—'}</b><small>أسبوعاً متبقياً</small></div></div>
+        <div class="item"><div class="g"><b>${R.eta||'—'}</b><small>الوصول المتوقع</small></div></div>
+        <div class="item"><div class="g"><b>${fmt(R.nextMilestone)} كجم</b><small>للمحطة القادمة</small></div></div>
+      </div><div class="sub" style="margin-top:9px">${R.rateIsActual?'محسوب على معدلك الفعلي في آخر 4 أسابيع.':R.stalled?'⚠️ نزولك متوقف حالياً — الرقم محسوب على وتيرتك المستهدفة لا الفعلية.':'محسوب على وتيرتك المستهدفة حتى يتوفر معدل فعلي.'}</div>`;})()}
+    <button class="btn sm" data-go="goal" style="margin-top:10px">تفاصيل الهدف والمحطات</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>✅ خطة اليوم</h3>
+    ${(function(){const t2=todayISO(),plan=DB.dailyPlan||[];
+      const l=DB.planLogs.find(x=>x.date===t2)||{done:[]};
+      const p=plan.length?Math.round(l.done.length/plan.length*100):0;
+      return `<div class="row" style="align-items:flex-end"><div class="kpi" data-count="${p}" data-dec="0" data-suffix="%">0</div>
+        <div class="label" style="margin-bottom:7px">${l.done.length} من ${plan.length} بنداً</div></div>
+        <div class="bar"><i data-p="${p}"></i></div>`;})()}
+    <button class="btn sm" data-go="plan" style="margin-top:10px">فتح خطتي اليومية</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>👨‍⚕️ من لجنة الخبراء</h3>
+    ${expertPanel().slice(0,2).map(expertHTML).join('')}
+    <button class="btn sm" data-go="experts">كل ملاحظات الخبيرين</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
     <h3>🧠 تحليل اليوم</h3>
     ${top?diagHTML(top):'<div class="empty">سجّل بياناتك ليبدأ التحليل</div>'}
     <button class="btn sm" data-go="advisor">عرض كل التشخيصات (${diags.length})</button>
@@ -1321,6 +1572,246 @@ function viewDash(){
   </div>`;
 }
 afterRender.dash=()=>{drawTrendChart('cTrend',true);};
+
+/* ---------- 🎯 الهدف والمتبقي ---------- */
+function viewGoal(){
+  const P=DB.profile, G=DB.goalPlan||{}, R=calc.remaining();
+  const minW=calc.minHealthyWeight(), maxW=calc.maxHealthyWeight();
+  const dateChk=calc.checkTargetDate(G.targetDate);
+  const ct=calc.calorieTarget();
+  const paceKg=num(P.goalRatePct,0.7)/100*R.cur;
+  const blocked=!safety.restrictionAllowed();
+  return `
+  <div class="card hero" style="margin-bottom:14px">
+    <h3>🎯 المتبقي للهدف</h3>
+    ${!P.goalWeight?`<div class="empty">لم تحدد هدفاً بعد — حدّده من البطاقة أدناه ليبدأ العدّ.</div>`:
+    R.reached?`<div class="diag win" style="margin:0"><div class="t">🏁 وصلت لهدفك</div>
+      <div class="b">من ${fmt(R.start)} إلى ${fmt(R.cur)} كجم. الآن تبدأ مرحلة الحفاظ، وهي المهارة الحقيقية.</div>
+      <div class="act">← ارفع سعراتك 100 أسبوعياً حتى ${nf0.format(ct.tdee)} (رجيم عكسي).</div></div>`:`
+    <div class="row" style="align-items:flex-end;gap:16px">
+      <div><div class="big-num" style="color:var(--green)" data-count="${R.left}" data-dec="1">0</div>
+        <div class="label">كجم متبقية للهدف</div></div>
+      <div style="flex:1"></div>
+      <div style="text-align:center"><div class="kpi" data-count="${R.done}" data-dec="1">0</div>
+        <div class="label">كجم أنجزتها</div></div>
+    </div>
+    <div class="bar"><i data-p="${R.pct}"></i></div>
+    <div class="row" style="justify-content:space-between;margin-top:7px">
+      <span class="label">${fmt(R.start)} كجم</span>
+      <span class="label" style="color:var(--green);font-weight:800">${fmt(R.pct,0)}% مكتمل</span>
+      <span class="label">${fmt(R.goal)} كجم</span>
+    </div>
+    <div class="grid g4" style="margin-top:14px">
+      <div class="item"><div class="g"><b>${R.weeks||'—'}</b><small>أسبوعاً متبقياً</small></div></div>
+      <div class="item"><div class="g"><b>${R.eta||'—'}</b><small>الوصول المتوقع</small></div></div>
+      <div class="item"><div class="g"><b>${nf0.format(R.kcalLeft)}</b><small>سعرة عجز متبقية</small></div></div>
+      <div class="item"><div class="g"><b>${fmt(R.rate)}</b><small>كجم/أسبوع ${R.rateIsActual?'(فعلي)':'(مستهدف)'}</small></div></div>
+    </div>
+    <div class="sub" style="margin-top:10px">${R.rateIsActual
+      ? 'الحساب مبني على معدلك الفعلي في آخر 4 أسابيع — لا على وعد نظري. إن تحسّن إيقاعك قصُرت المدة تلقائياً.'
+      : R.stalled
+        ? '⚠️ معدلك الفعلي في آخر 4 أسابيع صفر تقريباً (ثبات)، لذلك حُسبت المدة على وتيرتك المستهدفة لا الفعلية — أي أن هذا الموعد لن يتحقق ما لم يعُد النزول. راجع تشخيص الثبات في مركز التحليل.'
+        : 'لم يتوفر معدل فعلي كافٍ بعد، فالحساب على وتيرتك المستهدفة. بعد 4 أسابيع من التسجيل سيتحول لرقمك الحقيقي.'}</div>
+    ${R.nextMilestone>0?`<div class="diag win" style="margin-top:12px"><div class="b">
+      🎯 محطتك القادمة: <b>${fmt(R.nextMilestone)} كجم</b> فقط. لا تفكر في الرقم الكبير — الرحلة الطويلة تُقطع بمحطات قصيرة.</div></div>`:''}`}
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <h3>⚙️ تعديل الهدف</h3>
+      <div class="sub" style="margin-bottom:12px">النطاق الصحي لطولك: <b>${fmt(minW)}–${fmt(maxW)} كجم</b>. أي هدف تحت ${fmt(minW)} سيُرفض.</div>
+      <label class="f"><span>الوزن المستهدف (كجم)</span>
+        <input type="number" step="0.1" id="gWeight" value="${P.goalWeight||''}" data-autosave="goalWeight"></label>
+      <label class="f"><span>الوتيرة الأسبوعية: <b id="gRateOut">${fmt(P.goalRatePct)}</b>% ≈ ${fmt(paceKg)} كجم/أسبوع</span>
+        <input type="range" id="gRate" min="0.2" max="1.2" step="0.05" value="${P.goalRatePct}"
+          oninput="goalPreview()"></label>
+      <div class="seg" style="margin-bottom:12px">
+        <button data-act="setPace" data-v="0.4">هادئة 0.4%</button>
+        <button data-act="setPace" data-v="0.7">متوازنة 0.7%</button>
+        <button data-act="setPace" data-v="1">حازمة 1%</button>
+      </div>
+      <label class="f"><span>موعد تستهدفه (اختياري)</span>
+        <input type="date" id="gDate" min="${addDays(todayISO(),7)}" value="${G.targetDate||''}"></label>
+      <label class="f"><span>لماذا تريد هذا؟ (اكتبه بكلماتك — ستقرأه في الأيام الصعبة)</span>
+        <textarea id="gWhy" rows="2" placeholder="مثال: لألعب مع أولادي بلا تعب">${esc(G.why||'')}</textarea></label>
+      <div id="gPreview" class="sub" style="margin-bottom:12px"></div>
+      <button class="btn primary" data-act="saveGoal">حفظ الهدف</button>
+    </div>
+
+    <div class="card">
+      <h3>📅 واقعية الموعد</h3>
+      ${!G.targetDate?`<div class="sub">لم تحدد موعداً. الموعد ليس ضرورياً — لكنه مفيد إن كان واقعياً، ومضرّ إن دفعك لوتيرة غير آمنة.</div>`:
+        dateChk?(dateChk.ok?`<div class="diag win" style="margin:0"><div class="t">✅ موعد واقعي</div>
+          <div class="b">للوصول في ${G.targetDate} تحتاج ${fmt(dateChk.needPerWeek)} كجم أسبوعياً = ${fmt(dateChk.pct)}% من وزنك — داخل النطاق الآمن.</div>
+          <div class="act">← التزم بخطتك الحالية، فهي كافية للوصول في موعدك.</div></div>`
+        :`<div class="diag warn" style="margin:0"><div class="t">⚠️ الموعد أسرع من الآمن</div>
+          <div class="b">${esc(dateChk.msg)}</div>
+          ${dateChk.safeDate?`<div class="act">← أقرب موعد آمن لك: <b>${dateChk.safeDate}</b>. اعتمده وستصل فعلاً بدل أن تتوقف في المنتصف.</div>`:''}</div>`)
+        :'<div class="sub">حدد وزناً مستهدفاً أولاً.</div>'}
+      ${G.why?`<div class="diag opp" style="margin-top:12px"><div class="t">💬 سببك</div>
+        <div class="b">«${esc(G.why)}»</div>
+        <div class="act">← في اليوم الذي تفكر فيه بالتوقف، اقرأ هذا السطر قبل أن تقرر.</div></div>`:''}
+      <h3 style="margin-top:16px">📈 محطات الطريق</h3>
+      <div class="list" style="max-height:220px">
+        ${milestoneLadder().map(m=>`<div class="item">
+          <div class="g"><b>${fmt(m.w)} كجم</b><small>${m.label}</small></div>
+          <span class="chip ${m.done?'ok':''}">${m.done?'✓ تحققت':fmt(m.away)+' كجم'}</span></div>`).join('')}
+      </div>
+    </div>
+  </div>
+
+  ${blocked?`<div class="card"><div class="diag crit" style="margin:0"><div class="t">وضع الحماية مفعّل</div>
+    <div class="b">حساب العجز الحراري معطّل لأسباب تتعلق بسلامتك، لذلك أرقام «المتبقي» أعلاه للمتابعة فقط ولا تُبنى عليها خطة تقييد.</div></div></div>`:
+  `<div class="card">
+    <h3>🧮 ماذا يعني هذا يومياً؟</h3>
+    <div class="grid g4">
+      <div class="item"><div class="g"><b>${nf0.format(ct.target)}</b><small>سعرة يومياً</small></div></div>
+      <div class="item"><div class="g"><b>${nf0.format(ct.deficit)}</b><small>عجز يومي</small></div></div>
+      <div class="item"><div class="g"><b>${calc.macros().protein} جم</b><small>بروتين يومياً</small></div></div>
+      <div class="item"><div class="g"><b>${nf0.format(calc.stepsTarget())}</b><small>خطوة يومياً</small></div></div>
+    </div>
+    <div class="sub" style="margin-top:10px">هذه هي الخطة كاملة. لا يوجد سر آخر — البقية تنفيذ متكرر.</div>
+  </div>`}`;
+}
+afterRender.goal=()=>{goalPreview();};
+function goalPreview(){
+  const el=$('#gPreview'); if(!el)return;
+  const r=num($('#gRate')?.value,0.7), cur=calc.avgWeight(7)??calc.currentWeight();
+  const goal=num($('#gWeight')?.value,DB.profile.goalWeight);
+  const out=$('#gRateOut'); if(out)out.textContent=fmt(r);
+  const kg=r/100*cur, left=Math.max(0,cur-goal);
+  const weeks=(left>0.05&&kg>0.02)?Math.ceil(left/kg):0;
+  const chk=safety.validateGoalWeight(goal);
+  if(goal&&!chk.ok){el.innerHTML=`<b style="color:var(--red)">${esc(chk.msg)}</b>`;return;}
+  el.innerHTML=weeks?`بهذه الوتيرة: <b>${fmt(kg)} كجم أسبوعياً</b> · الوصول بعد <b>${weeks} أسبوعاً</b> (${addDays(todayISO(),weeks*7)}).`
+    :'حدد هدفاً أقل من وزنك الحالي لرؤية التوقع.';
+}
+/* سلّم المحطات — كل 5% من وزن البداية حتى الهدف */
+function milestoneLadder(){
+  const R=calc.remaining(); if(!R.start||!R.goal)return [];
+  const out=[], step=Math.max(2,R.start*0.05);
+  for(let w=R.start-step;w>R.goal-0.01;w-=step){
+    const v=Math.round(w*10)/10;
+    out.push({w:v,done:R.cur<=v,away:Math.round(Math.max(0,R.cur-v)*10)/10,
+      label:`${fmt((R.start-v)/R.start*100,0)}% من وزن البداية`});
+    if(out.length>=8)break;}
+  if(!out.some(m=>Math.abs(m.w-R.goal)<0.1))
+    out.push({w:R.goal,done:R.cur<=R.goal,away:Math.round(Math.max(0,R.cur-R.goal)*10)/10,label:'الهدف النهائي'});
+  return out;
+}
+
+/* ---------- ✅ خطتي اليومية وسجلّها ---------- */
+function viewPlan(){
+  const t=todayISO(), plan=DB.dailyPlan||[];
+  const today=DB.planLogs.find(l=>l.date===t)||{date:t,done:[],note:''};
+  const pct=plan.length?Math.round(today.done.length/plan.length*100):0;
+  const hist=[...DB.planLogs].sort((a,b)=>a.date<b.date?1:-1).slice(0,30);
+  const streak=planStreak();
+  const avg30=planAvg(30);
+  return `
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card hero">
+      <h3>✅ خطة اليوم — ${t}</h3>
+      <div class="row" style="align-items:flex-end">
+        <div class="big-num" data-count="${pct}" data-dec="0" data-suffix="%">0</div>
+        <div class="label" style="margin-bottom:10px">من بنود خطتك (${today.done.length}/${plan.length})</div>
+      </div>
+      <div class="bar"><i data-p="${pct}"></i></div>
+      <div class="row" style="margin-top:12px">
+        <span class="chip ${streak>0?'ok':''}">🔥 ${streak} يوماً متصلاً فوق 70%</span>
+        <span class="chip">متوسط 30 يوماً: ${avg30===null?'—':fmt(avg30,0)+'%'}</span>
+      </div>
+      <div class="sub" style="margin-top:10px">لا تستهدف 100% كل يوم. من ينفّذ 80% لسنة يتفوق على من ينفّذ 100% لثلاثة أسابيع.</div>
+    </div>
+    <div class="card">
+      <h3>📝 بنود اليوم</h3>
+      <div class="list" style="max-height:none">
+        ${plan.length?plan.map(p=>{const on=today.done.includes(p.id);
+          return `<button class="item" data-act="togglePlan" data-id="${p.id}"
+            style="text-align:right;border-color:${on?'var(--green)':'var(--line)'};
+            background:${on?'color-mix(in srgb,var(--green) 12%,var(--card2))':'var(--card2)'}">
+            <span style="font-size:19px">${p.icon}</span>
+            <div class="g"><b style="${on?'text-decoration:line-through;opacity:.75':''}">${esc(p.text)}</b></div>
+            <span style="color:${on?'var(--green)':'var(--muted)'};font-size:17px">${on?'✓':'○'}</span>
+            </button>`;}).join(''):'<div class="empty">لا بنود — أضف بنودك</div>'}
+      </div>
+      <label class="f" style="margin-top:12px"><span>ملاحظة اليوم (ما الذي ساعدك أو أعاقك؟)</span>
+        <textarea id="planNote" rows="2" data-autosave="planNote">${esc(today.note||'')}</textarea></label>
+      <div class="row">
+        <button class="btn sm" data-act="addPlanItem">＋ بند جديد</button>
+        <button class="btn sm" data-act="resetPlanItems">استعادة البنود الافتراضية</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>⚙️ تعديل بنود الخطة</h3>
+    <div class="list">
+      ${plan.map(p=>`<div class="item"><span style="font-size:18px">${p.icon}</span>
+        <div class="g"><b>${esc(p.text)}</b></div>
+        <button class="del" data-act="delPlanItem" data-id="${p.id}">✕</button></div>`).join('')}
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📜 السجل اليومي (آخر 30 يوماً)</h3>
+    <div class="sub" style="margin-bottom:10px">كل يوم يُحفظ تلقائياً بمجرد ضغطك على أي بند — لا حاجة لزر حفظ.</div>
+    <div class="list">
+      ${hist.length?hist.map(l=>{
+        const p=plan.length?Math.round(l.done.length/plan.length*100):0;
+        return `<div class="item">
+          <span class="chip ${p>=70?'ok':p>=40?'warn':'bad'}">${p}%</span>
+          <div class="g"><b>${l.date}</b><small>${l.done.length}/${plan.length} بنداً${l.note?' · '+esc(l.note):''}</small></div>
+          </div>`;}).join('')
+      :'<div class="empty">لا سجل بعد — نفّذ بنداً واحداً اليوم ليبدأ السجل</div>'}
+    </div>
+  </div>`;
+}
+function planStreak(){
+  const plan=DB.dailyPlan||[]; if(!plan.length)return 0;
+  let s=0,d=todayISO();
+  const get=x=>DB.planLogs.find(l=>l.date===x);
+  const ok=x=>{const l=get(x);return l&&l.done.length/plan.length>=0.7;};
+  if(!ok(d))d=addDays(d,-1);
+  while(ok(d)){s++;d=addDays(d,-1);}
+  return s;
+}
+function planAvg(days){
+  const plan=DB.dailyPlan||[]; if(!plan.length)return null;
+  const s=addDays(todayISO(),-(days-1));
+  const v=DB.planLogs.filter(l=>l.date>=s).map(l=>l.done.length/plan.length*100);
+  return v.length?avg(v):null;
+}
+
+/* ---------- 👨‍⚕️ لجنة الخبراء ---------- */
+function viewExperts(){
+  const panel=expertPanel(), R=calc.remaining();
+  const nut=panel.filter(p=>p.key==='nutrition'), loss=panel.filter(p=>p.key==='loss');
+  return `
+  <div class="card" style="margin-bottom:14px">
+    <h3>👨‍⚕️ لجنة الخبراء</h3>
+    <div class="sub">خبيران بأربعين سنة ممارسة لكل منهما، يقرآن بياناتك أنت — لا نصائح عامة. كل ملاحظة تنتهي بإجراء واحد اليوم.</div>
+    ${R.left>0&&DB.profile.goalWeight?`<div class="row" style="margin-top:12px">
+      <span class="chip">المتبقي ${fmt(R.left)} كجم</span>
+      <span class="chip">${R.weeks||'—'} أسبوعاً</span>
+      <span class="chip">${R.eta||'—'}</span></div>`:''}
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <h3>🥗 أخصائي التغذية الإكلينيكي — 40 سنة</h3>
+    ${nut.map(expertHTML).join('')||'<div class="empty">سجّل بياناتك لتبدأ الملاحظات</div>'}
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <h3>📉 خبير إنزال الوزن — 40 سنة</h3>
+    ${loss.map(expertHTML).join('')||'<div class="empty">سجّل بياناتك لتبدأ الملاحظات</div>'}
+  </div>
+  <div class="card">
+    <h3>📚 من دفتر الخبراء</h3>
+    ${[0,1,2].map(k=>{
+      const w=healthWisdom[(Math.floor(daysBetween('2024-01-01',todayISO()))*3+k)%healthWisdom.length];
+      return `<div class="diag opp"><div class="t">${esc(w.t)}</div><div class="b">${esc(w.b)}</div>
+        <div class="act">← ${esc(w.a)}</div></div>`;}).join('')}
+  </div>`;
+}
 </script>
 <script>
 "use strict";
@@ -1694,6 +2185,10 @@ function viewAdvisor(){
     <div class="sub">${d.length} تشخيصاً مرتباً بالأولوية. كل رسالة تخبرك: ما حدث، ولماذا، وإجراء واحد اليوم.</div>
     ${!safety.restrictionAllowed()?`<div class="diag crit" style="margin-top:12px"><div class="t">وضع الحماية مفعّل</div>
       <div class="b">أوقفتُ كل اقتراحات خفض السعرات مؤقتاً. سلامتك تسبق سرعة النزول دائماً، ولا استثناء لهذه القاعدة.</div></div>`:''}
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <h3>👨‍⚕️ رأي الخبيرين (40 سنة لكل منهما)</h3>
+    ${expertPanel().map(expertHTML).join('')}
   </div>
   ${groups.map(([k,n])=>{
     const list=d.filter(x=>x.sev===k); if(!list.length)return '';
@@ -2091,7 +2586,9 @@ function handleAction(act,d,el){
       $$('[data-act="exCat"]').forEach(b=>b.classList.toggle('on',b.dataset.k===k));},
     setScale(){
       el.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
-      el.classList.add('on'); el.dataset.picked='1';},
+      el.classList.add('on'); el.dataset.picked='1';
+      /* حفظ تلقائي فوري بلا انتظار زر الحفظ */
+      const r=ensureDaily(t); r[d.f]=num(d.v); save(true); markSaved();},
     toggleSymptom(){
       const rec=ensureDaily(t);
       rec.symptoms=rec.symptoms||[];
@@ -2185,6 +2682,61 @@ function handleAction(act,d,el){
       await storageAdapter.delete('kv','state');
       closeModal(); applyTheme(); render(); onboarding(); toast('تمت إعادة التعيين','ok');
     },
+    /* ===== الهدف ===== */
+    setPace(){const r=$('#gRate'); if(r){r.value=d.v;goalPreview();}},
+    saveGoal(){
+      const goal=num($('#gWeight').value), rate=safety.clampRate(num($('#gRate').value,0.7));
+      const chk=safety.validateGoalWeight(goal);
+      if(goal&&!chk.ok){
+        openModal(`<h3 style="margin-bottom:10px">هدف تحت النطاق الصحي</h3>
+          <div class="diag crit"><div class="b">${esc(chk.msg)}</div>
+          <div class="act">← اقتراحي: ${chk.min} كجم أو أعلى، مع العمل على القوة والمقاسات.</div></div>
+          <div class="row"><button class="btn primary" data-act="acceptSafeGoal" data-v="${chk.min}">اعتمد ${chk.min} كجم</button>
+          <button class="btn" data-act="closeModal">تعديل يدوي</button></div>`);
+        return;}
+      const G=DB.goalPlan=DB.goalPlan||{history:[]};
+      if(DB.profile.goalWeight&&goal&&goal!==DB.profile.goalWeight){
+        G.history=G.history||[];
+        G.history.push({at:todayISO(),from:DB.profile.goalWeight,to:goal});}
+      if(goal)DB.profile.goalWeight=goal;
+      DB.profile.goalRatePct=rate;
+      G.targetDate=$('#gDate').value||''; G.why=$('#gWhy').value.trim();
+      if(num($('#gRate').value)>1.2)toast('قصصتُ الوتيرة إلى 1.2% — الأسرع من ذلك يكلفك عضلاً','warn',5000);
+      save(); render();
+      const R=calc.remaining();
+      toast(R.left>0?`تم حفظ هدفك. المتبقي ${fmt(R.left)} كجم ≈ ${R.weeks} أسبوعاً (${R.eta}).`:'تم حفظ هدفك','ok',6000);
+    },
+    /* ===== الخطة اليومية ===== */
+    togglePlan(){
+      const t=todayISO();
+      let l=DB.planLogs.find(x=>x.date===t);
+      if(!l){l={date:t,done:[],note:''};DB.planLogs.push(l);}
+      const i=l.done.indexOf(d.id);
+      if(i>=0)l.done.splice(i,1); else l.done.push(d.id);
+      save(); render();
+      const total=(DB.dailyPlan||[]).length;
+      if(i<0&&l.done.length===total&&total)
+        {confetti();toast('✅ نفّذت خطتك كاملة اليوم. هذا اليوم بالضبط هو ما يصنع النتيجة بعد شهور.','ok',5500);}
+    },
+    addPlanItem(){
+      openModal(`<h3 style="margin-bottom:12px">＋ بند جديد في خطتك</h3>
+        <label class="f"><span>البند</span><input id="piText" placeholder="مثال: مشي 15 دقيقة بعد العشاء"></label>
+        <label class="f"><span>الأيقونة</span><input id="piIcon" value="✅" maxlength="2"></label>
+        <div class="row"><button class="btn primary" data-act="savePlanItem">حفظ</button>
+        <button class="btn" data-act="closeModal">إلغاء</button></div>`);
+    },
+    savePlanItem(){
+      const txt=$('#piText').value.trim(); if(!txt){toast('اكتب نص البند','warn');return;}
+      DB.dailyPlan=DB.dailyPlan||[];
+      DB.dailyPlan.push({id:uid(),icon:$('#piIcon').value||'✅',text:txt});
+      save(); closeModal(); render(); toast('أُضيف البند لخطتك','ok');
+    },
+    delPlanItem(){
+      DB.dailyPlan=(DB.dailyPlan||[]).filter(p=>p.id!==d.id);
+      DB.planLogs.forEach(l=>{l.done=l.done.filter(x=>x!==d.id);});
+      save(); render();
+    },
+    resetPlanItems(){DB.dailyPlan=defaultPlan();save();render();toast('استُعيدت البنود الافتراضية','ok');},
     closeModal(){closeModal();}
   };
   if(A[act])A[act]();
@@ -2267,6 +2819,9 @@ function loadDemo(){
     startDate:addDays(todayISO(),-119),hasGym:'home',medicalFlags:[],onboarded:true});
   DB.weightLogs=[];DB.foodLogs=[];DB.workoutLogs=[];DB.dailyLogs=[];DB.measurements=[];
   DB.milestones=[];DB.personalRecords={};DB.habits=defaultHabits();
+  DB.dailyPlan=defaultPlan();DB.planLogs=[];
+  DB.goalPlan={why:'لأتحرك بلا تعب وألعب مع أولادي',targetDate:addDays(todayISO(),140),
+    stageGoal:null,createdAt:addDays(todayISO(),-119),history:[]};
   const N=120, PLATEAU=28;
   /* خط أساس حتمي (لا مشي عشوائي متراكم) + تذبذب يومي مستقل يمثل الماء والملح */
   const baseAt=i=>{const daysIn=N-1-i;                 // 0..N-1
@@ -2320,6 +2875,10 @@ function loadDemo(){
     DB.habits.forEach(h=>{
       const p=plateau?0.5:0.85;
       if(Math.random()<p)h.log.push(date);});
+    /* السجل اليومي للخطة — التزام أعلى قبل الثبات وأقل خلاله */
+    const rate=plateau?0.55:0.86;
+    DB.planLogs.push({date,done:DB.dailyPlan.filter(()=>Math.random()<rate).map(p=>p.id),
+      note:plateau&&dow===5?'عزيمة في الديوانية — أكلت بلا تسجيل':''});
   }
   DB.habits.forEach(recalcStreak);
   DB.personalRecords={'سكوات بالبار':{weight:80,reps:8,date:addDays(todayISO(),-24)},
@@ -2397,6 +2956,8 @@ $('#btnLang').onclick=()=>{
 $('#fab').onclick=()=>{
   openModal(`<h3 style="margin-bottom:12px">إضافة سريعة</h3>
     <div class="grid g2">
+      <button class="btn" data-go="plan" onclick="closeModal()">✅ خطتي اليومية</button>
+      <button class="btn" data-go="goal" onclick="closeModal()">🎯 الهدف والمتبقي</button>
       <button class="btn" data-go="weight" onclick="closeModal()">⚖️ تسجيل وزن</button>
       <button class="btn" data-go="food" onclick="closeModal()">🍽️ تسجيل طعام</button>
       <button class="btn" data-go="workout" onclick="closeModal()">🏋️ تسجيل تمرين</button>
